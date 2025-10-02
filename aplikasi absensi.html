@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aplikasi Absensi Mahasiswa</title>
+<style>
+  body { font-family:sans-serif; background:#f4f4f4; margin:0; padding:0; }
+  .container { max-width:700px; margin:30px auto; background:#fff; padding:20px; box-shadow:0 0 10px rgba(0,0,0,.1); }
+  h1,h2,h3 { text-align:center; color:#333; }
+  label { display:block; margin-bottom:5px; }
+  input[type="text"], input[type="password"] { width:100%; padding:8px; margin-bottom:10px; border:1px solid #ccc; }
+  select { width:100%; padding:8px; margin-bottom:10px; border:1px solid #ccc; }
+  button { background:#00ccff; color:#fff; border:none; cursor:pointer; padding:10px; width:100%; margin-bottom:5px; }
+  button:hover { background:#00ccff; }
+  table { width:100%; border-collapse:collapse; margin-top:15px; }
+  th,td { border:1px solid #ddd; padding:8px; text-align:center; }
+  th { background:#00ccff; color:white; }
+  .link { text-align:center; margin-top:10px; }
+  .link button { background:none; border:none; color:#00ccff; text-decoration:underline; cursor:pointer; margin:0; padding:0; }
+  #registerForm, #forgotForm { display:none; margin-top:15px; border-top:1px solid #ddd; padding-top:15px; }
+  .msg { text-align:center; font-weight:bold; margin:8px; }
+</style>
+</head>
+<body>
+
+<!-- Login Container -->
+<div class="container" id="loginContainer">
+  <h1>Login Mahasiswa</h1>
+  <label>Username:</label>
+  <input type="text" id="username" placeholder="Masukkan username">
+  <label>Password:</label>
+  <input type="password" id="password" placeholder="Masukkan password">
+  <button type="button" id="loginBtn">Login</button>
+  <div id="loginMessage" class="msg" style="color:red;"></div>
+
+  <div class="link">
+    Belum punya akun? <button type="button" id="showRegisterBtn">Daftar di sini</button><br>
+    Lupa password? <button type="button" id="showForgotBtn">Klik di sini</button>
+  </div>
+
+  <!-- Register Form -->
+  <div id="registerForm">
+    <h2>Pendaftaran Akun</h2>
+    <label>Username Baru:</label>
+    <input type="text" id="newUser" placeholder="Masukkan username baru">
+    <label>Password Baru:</label>
+    <input type="password" id="newPass" placeholder="Masukkan password baru">
+    <button type="button" id="registerBtn">Daftar</button>
+    <div id="registerMessage" class="msg"></div>
+  </div>
+
+  <!-- Forgot Password Form -->
+  <div id="forgotForm">
+    <h2>Lupa Password</h2>
+    <label>Masukkan Username:</label>
+    <input type="text" id="forgotUser" placeholder="Masukkan username anda">
+    <button type="button" id="recoverBtn">Tampilkan Password</button>
+    <div id="forgotMessage" class="msg"></div>
+  </div>
+</div>
+
+<!-- Absensi Container -->
+<div class="container" id="absensiContainer" style="display:none;">
+  <h2>Absensi Mahasiswa</h2>
+  <div id="welcome" style="text-align:center; margin-bottom:12px;"></div>
+
+  <label>Nama Mata Kuliah:</label>
+  <input type="text" id="matkul" placeholder="Masukkan nama mata kuliah">
+
+  <label>Status Kehadiran:</label>
+  <select id="status">
+    <option value="">-- Pilih Status --</option>
+    <option value="Hadir">Hadir</option>
+    <option value="Izin">Izin</option>
+    <option value="Sakit">Sakit</option>
+    <option value="Alpha">Alpha</option>
+  </select>
+
+  <button type="button" id="absenBtn">Simpan Absensi</button>
+  <div id="absenMessage" class="msg" style="color:green;"></div>
+
+  <h3>Riwayat Absensi</h3>
+  <table>
+    <thead>
+      <tr><th>Mata Kuliah</th><th>Status</th><th>Waktu</th></tr>
+    </thead>
+    <tbody id="absensiTable"></tbody>
+  </table>
+
+  <h3>Rekap Absensi Bulanan (Per Mata Kuliah)</h3>
+  <table>
+    <thead>
+      <tr><th>Bulan</th><th>Mata Kuliah</th><th>Hadir</th><th>Izin</th><th>Sakit</th><th>Alpha</th></tr>
+    </thead>
+    <tbody id="rekapTable"></tbody>
+  </table>
+
+  <button type="button" id="logoutBtn">Logout</button>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  // Utility functions
+  function loadAccounts(){ return JSON.parse(localStorage.getItem("accounts")||"[]"); }
+  function saveAccounts(acc){ localStorage.setItem("accounts", JSON.stringify(acc)); }
+  function loadAbsensi(user){ return JSON.parse(localStorage.getItem("absensi_"+user)||"[]"); }
+  function saveAbsensi(user,data){ localStorage.setItem("absensi_"+user, JSON.stringify(data)); }
+
+  let accounts = loadAccounts();
+  let loggedUser = null;
+
+  const loginContainer=document.getElementById("loginContainer");
+  const absensiContainer=document.getElementById("absensiContainer");
+  const loginMessage=document.getElementById("loginMessage");
+  const registerMessage=document.getElementById("registerMessage");
+  const forgotMessage=document.getElementById("forgotMessage");
+  const registerForm=document.getElementById("registerForm");
+  const forgotForm=document.getElementById("forgotForm");
+  const welcome=document.getElementById("welcome");
+  const absenMessage=document.getElementById("absenMessage");
+  const absensiTable=document.getElementById("absensiTable");
+  const rekapTable=document.getElementById("rekapTable");
+
+  // Show Register
+  document.getElementById("showRegisterBtn").addEventListener("click", ()=>{
+    registerForm.style.display = registerForm.style.display==="block"?"none":"block";
+    registerMessage.innerText="";
+  });
+
+  // Show Forgot Password
+  document.getElementById("showForgotBtn").addEventListener("click", ()=>{
+    forgotForm.style.display = forgotForm.style.display==="block"?"none":"block";
+    forgotMessage.innerText="";
+  });
+
+  // Register
+  document.getElementById("registerBtn").addEventListener("click", ()=>{
+    const user = document.getElementById("newUser").value.trim();
+    const pass = document.getElementById("newPass").value;
+    if(!user||!pass){ registerMessage.style.color="red"; registerMessage.innerText="Isi semua field!"; return; }
+    if(accounts.find(a=>a.username===user)){ registerMessage.style.color="red"; registerMessage.innerText="Username sudah digunakan!"; return; }
+    accounts.push({username:user,password:pass});
+    saveAccounts(accounts);
+    registerMessage.style.color="green"; registerMessage.innerText="Pendaftaran berhasil, silakan login.";
+    document.getElementById("newUser").value="";
+    document.getElementById("newPass").value="";
+  });
+
+  // Forgot Password
+  document.getElementById("recoverBtn").addEventListener("click", ()=>{
+    const user = document.getElementById("forgotUser").value.trim();
+    const account = accounts.find(a=>a.username===user);
+    if(account){ forgotMessage.style.color="green"; forgotMessage.innerText="Password Anda: "+account.password; }
+    else { forgotMessage.style.color="red"; forgotMessage.innerText="Username tidak ditemukan!"; }
+  });
+
+  // Login
+  document.getElementById("loginBtn").addEventListener("click", ()=>{
+    const user=document.getElementById("username").value.trim();
+    const pass=document.getElementById("password").value;
+    const found=accounts.find(a=>a.username===user && a.password===pass);
+    if(found){ loggedUser=user; showAbsensi(); } 
+    else { loginMessage.innerText="Username atau password salah!"; }
+  });
+
+  function showAbsensi(){
+    loginContainer.style.display="none";
+    absensiContainer.style.display="block";
+    welcome.innerText="Selamat datang, "+loggedUser;
+    renderAbsensi();
+  }
+
+  document.getElementById("logoutBtn").addEventListener("click", ()=>{
+    loggedUser=null;
+    absensiContainer.style.display="none";
+    loginContainer.style.display="block";
+    document.getElementById("username").value="";
+    document.getElementById("password").value="";
+    loginMessage.innerText="";
+  });
+
+  // Simpan Absensi
+  document.getElementById("absenBtn").addEventListener("click", ()=>{
+    const matkul=document.getElementById("matkul").value.trim();
+    const status=document.getElementById("status").value;
+    if(!matkul||!status){ absenMessage.style.color="red"; absenMessage.innerText="Isi semua field!"; return; }
+    const data=loadAbsensi(loggedUser);
+    data.push({matkul,status,time:new Date().toISOString()});
+    saveAbsensi(loggedUser,data);
+    absenMessage.style.color="green"; absenMessage.innerText="Absensi tersimpan!";
+    document.getElementById("matkul").value="";
+    document.getElementById("status").value="";
+    renderAbsensi();
+  });
+
+  // ✅ Fungsi yang sudah diperbaiki
+  function renderAbsensi(){
+    const data=loadAbsensi(loggedUser);
+    absensiTable.innerHTML="";
+    data.forEach(r=>{
+      const d=new Date(r.time);
+      absensiTable.innerHTML += `<tr><td>${r.matkul}</td><td>${r.status}</td><td>${d.toLocaleString()}</td></tr>`;
+    });
+
+    // Rekap per bulan & per matkul
+    const bulanSekarang=new Date().getMonth();
+    const tahunSekarang=new Date().getFullYear();
+    const rekap={};
+    data.forEach(r=>{
+      const d=new Date(r.time);
+      if(d.getMonth()===bulanSekarang && d.getFullYear()===tahunSekarang){
+        if(!rekap[r.matkul]) rekap[r.matkul]={Hadir:0,Izin:0,Sakit:0,Alpha:0};
+        rekap[r.matkul][r.status]++;
+      }
+    });
+
+    const bulanNama=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+    rekapTable.innerHTML="";
+    Object.keys(rekap).forEach(matkul=>{
+      const r=rekap[matkul];
+      rekapTable.innerHTML+=`<tr>
+        <td>${bulanNama[bulanSekarang]} ${tahunSekarang}</td>
+        <td>${matkul}</td>
+        <td>${r.Hadir}</td>
+        <td>${r.Izin}</td>
+        <td>${r.Sakit}</td>
+        <td>${r.Alpha}</td>
+      </tr>`;
+    });
+  }
+
+});
+</script>
+</body>
+</html>
